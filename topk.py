@@ -1,60 +1,36 @@
 #!/usr/bin/env python3
-"""topk — Top-K elements using min-heap. Zero deps."""
-import heapq
+"""Top-K elements finder using min-heap. Works on files, stdin, or JSON."""
+import sys, heapq, json
 
-class TopK:
-    def __init__(self, k):
-        self.k = k
-        self.heap = []
+def topk_numbers(data, k, reverse=False):
+    if reverse: return heapq.nsmallest(k, data)
+    return heapq.nlargest(k, data)
 
-    def add(self, value, key=None):
-        item = (key if key is not None else value, value)
-        if len(self.heap) < self.k:
-            heapq.heappush(self.heap, item)
-        elif item[0] > self.heap[0][0]:
-            heapq.heapreplace(self.heap, item)
+def topk_lines(lines, k, key=None, reverse=False):
+    if key == 'length': keyfn = len
+    elif key == 'words': keyfn = lambda l: len(l.split())
+    else: keyfn = lambda l: l
+    items = sorted(lines, key=keyfn, reverse=not reverse)
+    return items[:k]
 
-    def get(self):
-        return [v for _, v in sorted(self.heap, reverse=True)]
-
-    @property
-    def min_value(self):
-        return self.heap[0][0] if self.heap else None
-
-def topk_frequent(items, k):
-    freq = {}
-    for item in items:
-        freq[item] = freq.get(item, 0) + 1
-    tk = TopK(k)
-    for item, count in freq.items():
-        tk.add(item, count)
-    return [(v, freq[v]) for v in tk.get()]
-
-def topk_stream(stream, k, key=None):
-    tk = TopK(k)
-    for item in stream:
-        tk.add(item, key(item) if key else item)
-    return tk.get()
-
-def main():
-    import random; random.seed(42)
-    # Basic top-k
-    data = [random.randint(1, 1000) for _ in range(100)]
-    tk = TopK(5)
-    for x in data: tk.add(x)
-    print(f"Top 5 from 100 random: {tk.get()}")
-    print(f"Verify (sorted):       {sorted(data, reverse=True)[:5]}")
-
-    # Most frequent words
-    text = "the cat sat on the mat the cat ate the rat the cat sat"
-    words = text.split()
-    frequent = topk_frequent(words, 3)
-    print(f"\nTop 3 frequent words: {frequent}")
-
-    # Top-k by key function
-    people = [("Alice",85),("Bob",92),("Carol",78),("Dave",95),("Eve",88)]
-    top = topk_stream(people, 3, key=lambda p: p[1])
-    print(f"Top 3 scores: {top}")
-
-if __name__ == "__main__":
-    main()
+if __name__ == '__main__':
+    import argparse
+    p = argparse.ArgumentParser(description='Find top-K elements')
+    p.add_argument('k', type=int, help='Number of elements')
+    p.add_argument('file', nargs='?', default='-')
+    p.add_argument('--numeric', '-n', action='store_true')
+    p.add_argument('--key', choices=['length', 'words'], default=None)
+    p.add_argument('--bottom', action='store_true', help='Bottom K instead')
+    p.add_argument('--json', action='store_true')
+    args = p.parse_args()
+    text = sys.stdin.read() if args.file == '-' else open(args.file).read()
+    lines = [l for l in text.strip().split('\n') if l]
+    if args.numeric:
+        nums = [float(l) for l in lines]
+        result = topk_numbers(nums, args.k, args.bottom)
+        for v in result: print(v)
+    else:
+        result = topk_lines(lines, args.k, args.key, args.bottom)
+        if args.json: print(json.dumps(result, indent=2))
+        else:
+            for l in result: print(l)
